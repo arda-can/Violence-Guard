@@ -30,7 +30,7 @@ Bu proje, sadece nesne tespiti yapmakla kalmaz; **vücut sıcaklığı analizi**
 
 3.  Sistemi başlatın:
     ```bash
-    python tübitak.py
+    python violence_guard.py
     ```
 
 ## 🧠 Nasıl Çalışır?
