@@ -1,46 +1,70 @@
+# 🛡️ Violence Guard: Termal + RGB Sensör Füzyonu ile Şiddet Tespiti
 
-# 🛡️ Violence Guard: AI & Thermal Sensor Fusion Security System
+**TÜBİTAK 2209-A Üniversite Öğrencileri Araştırma Projesi** (Mayıs – Aralık 2025)
+*Yapay Zeka ve Sensör Teknolojileri Kullanılarak Kadın ve Çocuklara Yönelik Şiddetin Önlenmesi ve Caydırıcılığın Artırılması*
 
-**Violence Guard**, TÜBİTAK 2209-A kapsamında geliştirilen; optik görüntü işleme (Computer Vision) ve termal görüntülemeyi birleştirerek potansiyel şiddet olaylarını, silahlı tehditleri ve anormal hareketleri tespit eden hibrit bir güvenlik sistemidir.
+Violence Guard, NVIDIA Jetson üzerinde gerçek zamanlı çalışan bir erken tehdit tespit sistemidir. RGB kamerada YOLO tabanlı kavga tespitini, MLX90640 termal kameradan gelen vücut sıcaklığı analiziyle birleştirir ve olası bir şiddet anında kanıt görüntüleriyle birlikte Telegram'a anlık uyarı gönderir.
 
-Bu proje, sadece nesne tespiti yapmakla kalmaz; **vücut sıcaklığı analizi** ve **hareket yoğunluğu** verilerini birleştirerek ("Sensor Fusion") yanlış alarmları minimize eder.
+![Termal kamera (solda) ve RGB kamera (sağda) ile eş zamanlı tespit](docs/termal-rgb-tespit-bulanik.jpg)
 
-## 🚀 Özellikler
+## Sonuçlar
 
-* **Multimodal Algılama:** RGB kamera ve MLX90640 Termal Sensör verilerinin füzyonu.
-* **AI Destekli Tehdit Analizi:** Roboflow Inference API kullanılarak silah ve kavga tespiti.
-* **Fizyolojik Analiz:** Kişilerin vücut sıcaklığındaki ani artışları (Adrenalin/Stres belirtisi) takip eder.
-* **Akıllı Karar Mekanizması:** Sadece nesneye değil, hareket yoğunluğuna ve termal veriye dayalı "Tehdit Puanı" hesaplar.
-* **Otomatik Kanıt Toplama:** Olay anında otomatik ekran görüntüsü (Screenshot) alır.
+| Metrik (doğrulama seti) | Değer |
+|---|---|
+| mAP@50 | **≈ %99** |
+| Precision | **≈ %98** |
+| Recall | **≈ %96** |
 
-## 🛠️ Donanım Gereksinimleri
+Model, Roboflow üzerinde hazırlanan özel bir veri setiyle eğitilen YOLO tabanlı bir nesne algılama modelidir.
 
-* **İşlemci:** NVIDIA Jetson Nano / Raspberry Pi 4 veya Laptop
-* **Termal Sensör:** MLX90640 (I2C Arayüzü)
-* **Kamera:** Standart USB Webcam
+## Nasıl çalışır?
 
-## ⚙️ Kurulum ve Çalıştırma
+```
+USB kamera ──► YOLO kavga tespiti ──────────┐
+                                             ├──► Karar: ikisi birden ──► Tehdit skoru ──► Telegram uyarısı
+MLX90640 ───► Termal analiz (sıcaklık artışı)┘          (yanlış alarmı azaltır)      + kanıt görüntüleri
+```
 
-1.  Gerekli kütüphaneleri yükleyin:
-    ```bash
-    pip install opencv-python numpy inference-sdk python-dotenv
-    ```
+- **İki koşullu karar:** Yalnızca termal risk ya da yalnızca görsel algılama alarm üretmez. İki koşul aynı anda sağlandığında "gerçek tehdit" kabul edilir. Bu, yanlış pozitif alarmları belirgin biçimde azaltır.
+- **Termal analiz:** Termal kare ortam sıcaklığına göre normalize edilir, kişi bazında ani sıcaklık artışları izlenir. Düşük ışıkta ve gece de çalışır. Sensör sıcaklık sapması için kalibrasyon dosyası desteklenir.
+- **Tehdit skoru (0–100):** Model güveni, hareket seviyesi ve termal veriler birleştirilerek hesaplanır.
+- **Çok iş parçacıklı mimari:** Termal veri toplama, RGB görüntü işleme ve yapay zekâ çıkarımı ayrı thread'lerde çalışır; gerçek zamanlı performans korunur.
+- **Kanıt toplama:** Olay anında ekran görüntüleri kaydedilir (son 40 kare tutulur) ve uyarıyla birlikte gönderilir.
 
-2.  `.env` dosyanıza API anahtarlarınızı girin.
+| Telegram uyarısı | Terminal çıktısı |
+|---|---|
+| <img src="docs/telegram-uyari-bulanik.jpg" width="300"/> | ![Uyarı](docs/03-terminal-uyari.jpg)<br><br>![Başlangıç](docs/04-terminal-baslangic.jpg) |
 
-3.  Sistemi başlatın:
-    ```bash
-    python violence_guard.py
-    ```
+## Donanım
 
-## 🧠 Nasıl Çalışır?
+- **İşlemci:** NVIDIA Jetson Nano (dizüstü bilgisayarda da çalışır)
+- **Termal sensör:** MLX90640 (I2C, 32×24)
+- **Kamera:** USB webcam
 
-Sistem 3 veriyi birleştirir:
-1.  **Görsel Tehdit:** Yapay Zeka silah görüyor mu?
-2.  **Hareket Analizi:** Ortamda ani bir kaos var mı?
-3.  **Termal Anomali:** Vücut sıcaklığı aniden yükselen (stres/efor) biri var mı?
+## Kurulum
 
-Bu üç veri birleşip bir **Tehdit Skoru** oluşturur. Skor **85'i** geçerse sistem alarm verir.
+```bash
+pip install opencv-python numpy inference-sdk python-dotenv
+# Jetson / Raspberry Pi üzerinde termal sensör için:
+pip install adafruit-blinka adafruit-circuitpython-mlx90640
+```
 
----
-*Developed by Arda Can Tunç within the scope of TÜBİTAK 2209-A Research Projects.*
+`.env` dosyası:
+
+```
+ROBOFLOW_API_KEY=...
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_CHAT_ID=...
+```
+
+Çalıştırma:
+
+```bash
+python violence_guard.py      # ESC: çıkış, K: termal kalibrasyon
+```
+
+## Ekip
+
+- **Arda Can Tunç** (proje yürütücüsü)
+- Nurettin Ünal, Erkan Ersoy, Cumali Üsgel (araştırmacılar)
+- **Danışman:** Doç. Dr. Murat Taşyürek, Kayseri Üniversitesi
